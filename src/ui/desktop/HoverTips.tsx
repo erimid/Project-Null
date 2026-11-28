@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useHints } from './hintStore';
 
 interface Tip {
@@ -6,6 +7,9 @@ interface Tip {
   readonly x: number;
   readonly y: number;
   readonly below: boolean;
+  /** The labelled thing's top and bottom edges, to turn the label over if it would leave the screen. */
+  readonly top: number;
+  readonly bottom: number;
 }
 
 /** How long the pointer rests on something before its label shows. */
@@ -57,7 +61,7 @@ export function HoverTips() {
         const box = element.getBoundingClientRect();
         // Above, unless that would leave the screen; the bottom bar's labels always go above.
         const below = box.top < 90;
-        setTip({ text, x: box.left + box.width / 2, y: below ? box.bottom + 8 : box.top - 8, below });
+        setTip({ text, x: box.left + box.width / 2, y: below ? box.bottom + 8 : box.top - 8, below, top: box.top, bottom: box.bottom });
       }, wait);
     };
     const onOver = (event: PointerEvent) => {
@@ -87,14 +91,29 @@ export function HoverTips() {
     };
   }, [on]);
 
+  // A long label can be taller than the room it was given: turn it over to the side with room.
+  const label = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = label.current;
+    if (!tip || !element) return;
+    const height = element.offsetHeight;
+    const roomAbove = tip.top - 8 - height >= 4;
+    const roomBelow = tip.bottom + 8 + height <= window.innerHeight - 4;
+    const below = tip.below ? roomBelow || !roomAbove : !roomAbove && roomBelow;
+    if (below !== tip.below) setTip({ ...tip, below, y: below ? tip.bottom + 8 : tip.top - 8 });
+  }, [tip]);
+
   if (!tip) return null;
-  return (
+  // Drawn on the page itself, not in the desk, so that it lies over the bars and the trace alarm as well as the windows.
+  return createPortal(
     <div
+      ref={label}
       class={`hover-tip${tip.below ? ' hover-tip--below' : ''}`}
       role="tooltip"
       style={{ left: `clamp(140px, ${tip.x}px, calc(100vw - 140px))`, top: `${tip.y}px` }}
     >
       {tip.text}
-    </div>
+    </div>,
+    document.body,
   );
 }
