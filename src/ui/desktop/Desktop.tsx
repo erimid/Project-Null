@@ -90,6 +90,8 @@ export function Desktop() {
     if (underAttack) windows.focus('defence');
     else windows.close('defence');
   }, [underAttack]);
+  // The docked design in force, if any (see dock.ts). It has no layouts to switch: the server's tab comes to the front instead.
+  const dockDesign = useDockDesign();
   // Windows are kept on the desk, so it reports its size whenever that changes.
   const workspace = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -100,12 +102,11 @@ export function Desktop() {
     const watch = new ResizeObserver(report);
     watch.observe(area);
     return () => watch.disconnect();
-  }, [phone]);
+    // Changing design can put a new desk element on the page, and the old one would be watched for nothing.
+  }, [phone, dockDesign]);
   // The desk follows the work: Run when the first connection opens, and back when the last one closes.
   const connections = useGame((game) => game.connections.length);
   const lastConnections = useRef(connections);
-  // A docked design (see dock.ts) has no layouts to switch: the server's tab comes to the front instead.
-  const dockDesign = useDockDesign();
   const floating = useLook().floating;
   useEffect(() => {
     const before = lastConnections.current;
@@ -160,7 +161,7 @@ export function Desktop() {
     <div ref={desk} data-design={dockDesign ?? 'classic'} class={`desktop${dockDesign ? ' desktop--dock' : ''}${phone ? ' desktop--phone' : ''}${layoutKind === 'tablet' ? ' desktop--tablet' : ''}${tracing ? ' is-tracing' : ''}${underAttack ? ' is-attacked' : ''}${byChorus ? ' is-chorus' : ''}`}>
       {oneBar ? <BottomBar docked top middle={<TopBar />} /> : <TopBar />}
       {dockDesign && <DockNav />}
-      <main ref={workspace} class="workspace">
+      <main key="workspace" ref={workspace} class="workspace">
         {layoutKind === 'phone' && <p class="workspace__empty">Pick a window below.</p>}
         <GatewayWindow />
         <MapWindow />

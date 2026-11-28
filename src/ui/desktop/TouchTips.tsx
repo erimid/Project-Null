@@ -1,3 +1,4 @@
+import { createPortal } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 
 interface Tip {
@@ -116,13 +117,15 @@ export function TouchTips() {
   }, []);
 
   if (!tip) return null;
-  return (
+  // Drawn on the page itself, not in the desk, so that it lies over the bars and the trace alarm as well as the windows.
+  return createPortal(
     <div
       class={`touch-tip${tip.below ? ' touch-tip--below' : ''}`}
       role="status"
       style={{ left: `clamp(12px, ${tip.x}px - 140px, calc(100vw - 292px))`, top: `${tip.y}px` }}
     >
       {tip.text}
-    </div>
+    </div>,
+    document.body,
   );
 }
